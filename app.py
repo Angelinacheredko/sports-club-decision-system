@@ -17,28 +17,113 @@ st.set_page_config(
 # СТИЛІ
 # --------------------------------------------------
 
+
+# --------------------------------------------------
+# СТИЛІ ІНТЕРФЕЙСУ
+# --------------------------------------------------
+
 st.markdown("""
 <style>
+
+/* Основний фон */
 .stApp {
-    background-color: #F4F8FC;
+    background-color: #EDF5FC;
+    color: #243B53;
 }
+
+/* Основний текст */
+html, body, [class*="css"] {
+    color: #243B53;
+}
+
+/* Заголовки */
+h1, h2, h3, h4 {
+    color: #174A78 !important;
+}
+
+/* Звичайні текстові блоки */
+p, label, span, li, .stMarkdown {
+    color: #243B53;
+}
+
+/* Бічне меню */
 [data-testid="stSidebar"] {
-    background: linear-gradient(180deg, #DCEEFF 0%, #EDF5FC 100%);
+    background-color: #DCEBFA;
 }
-h1, h2, h3 {
-    color: #174A78;
+
+[data-testid="stSidebar"] * {
+    color: #174A78 !important;
 }
+
+/* Картки показників */
 [data-testid="stMetric"] {
-    background-color: white;
-    border: 1px solid #D8E7F5;
-    padding: 15px;
+    background-color: #FFFFFF;
+    border: 1px solid #C7DDF1;
+    border-radius: 12px;
+    padding: 16px;
+}
+
+[data-testid="stMetricLabel"] {
+    color: #476581 !important;
+}
+
+[data-testid="stMetricValue"] {
+    color: #174A78 !important;
+}
+
+/* Поля введення */
+.stTextInput input,
+.stNumberInput input,
+.stSelectbox div[data-baseweb="select"],
+.stMultiSelect div[data-baseweb="select"] {
+    background-color: #FFFFFF !important;
+    color: #243B53 !important;
+    border-color: #A9C8E5 !important;
+}
+
+/* Повзунки */
+.stSlider {
+    color: #237FC1;
+}
+
+/* Таблиці */
+[data-testid="stDataFrame"] {
+    background-color: #FFFFFF;
+    border: 1px solid #C7DDF1;
     border-radius: 10px;
 }
-div[data-testid="stDataFrame"] {
-    background-color: white;
+
+/* Повідомлення */
+[data-testid="stAlert"] {
+    border-radius: 10px;
 }
+
+/* Розділювачі */
+hr {
+    border-color: #C7DDF1;
+}
+
+/* Кнопки */
+.stButton button {
+    background-color: #237FC1;
+    color: #FFFFFF !important;
+    border-radius: 8px;
+    border: none;
+}
+
+.stButton button:hover {
+    background-color: #174A78;
+    color: #FFFFFF !important;
+}
+
+/* Підписи */
+.stCaption {
+    color: #58738C !important;
+}
+
 </style>
 """, unsafe_allow_html=True)
+
 
 
 # --------------------------------------------------
