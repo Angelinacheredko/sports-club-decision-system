@@ -440,11 +440,22 @@ if section == "Головна панель":
 
     if high_risk > 0:
 
-        st.info(
-            f"Виявлено {high_risk} клієнтів із високим "
-            "розрахунковим індикатором ризику зниження активності."
-        )
-
+    st.markdown(f"""
+<div style="
+    background-color: #174A78;
+    color: #FFFFFF;
+    padding: 14px 18px;
+    border-radius: 10px;
+    border-left: 5px solid #6CA6D9;
+    margin: 10px 0;
+">
+    <strong style="color: #FFFFFF;">Управлінський сигнал</strong><br>
+    <span style="color: #FFFFFF;">
+    Виявлено {high_risk} клієнтів із високим розрахунковим
+    індикатором ризику зниження активності.
+    </span>
+</div>
+""", unsafe_allow_html=True)
     st.caption(
         "Демонстраційна версія використовує синтетичні дані."
     )
