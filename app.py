@@ -19,33 +19,46 @@ st.set_page_config(
 # 2. ЄДИНИЙ СТИЛЬ ІНТЕРФЕЙСУ
 # =========================================================
 
+
 st.markdown("""
 <style>
 
+/* ОСНОВНИЙ ФОН */
+
 .stApp {
-    background-color: #F3F7FC;
-    color: #20364D;
+    background-color: #F3F7FC !important;
+    color: #20364D !important;
 }
 
+[data-testid="stAppViewContainer"] {
+    background-color: #F3F7FC !important;
+}
+
+/* БІЧНЕ МЕНЮ */
+
 [data-testid="stSidebar"] {
-    background-color: #E5EFFA;
+    background-color: #E5EFFA !important;
 }
 
 [data-testid="stSidebar"] * {
     color: #20364D !important;
 }
 
+/* ЗАГОЛОВКИ ТА ТЕКСТ */
+
 h1, h2, h3, h4 {
     color: #173F68 !important;
 }
 
-p, label, span {
+p, label {
     color: #263E56;
 }
 
+/* КАРТКИ ПОКАЗНИКІВ */
+
 [data-testid="stMetric"] {
-    background-color: #FFFFFF;
-    border: 1px solid #D9E6F2;
+    background-color: #FFFFFF !important;
+    border: 1px solid #D9E6F2 !important;
     border-radius: 12px;
     padding: 15px;
 }
@@ -58,23 +71,59 @@ p, label, span {
     color: #174A78 !important;
 }
 
-div[data-testid="stDataFrame"] {
-    background-color: #FFFFFF;
-    border-radius: 10px;
+/* ТАБЛИЦІ */
+
+[data-testid="stDataFrame"] {
+    background-color: #FFFFFF !important;
+    border: 1px solid #D9E6F2 !important;
+    border-radius: 10px !important;
+    overflow: hidden;
 }
+
+[data-testid="stDataFrame"] iframe {
+    background-color: #FFFFFF !important;
+}
+
+[data-testid="stTable"] {
+    background-color: #FFFFFF !important;
+    color: #20364D !important;
+}
+
+[data-testid="stDataFrame"] [data-testid="glideDataEditor"] {
+    background-color: #FFFFFF !important;
+}
+
+/* ГРАФІКИ */
+
+[data-testid="stArrowVegaLiteChart"],
+[data-testid="stVegaLiteChart"],
+[data-testid="stPyplot"] {
+    background-color: #FFFFFF !important;
+    border: 1px solid #D9E6F2 !important;
+    border-radius: 10px !important;
+    padding: 10px;
+}
+
+[data-testid="stVegaLiteChart"] canvas {
+    background-color: #FFFFFF !important;
+}
+
+/* ВКЛАДКИ */
 
 .stTabs [data-baseweb="tab"] {
-    color: #174A78;
+    color: #174A78 !important;
 }
 
+/* РОЗДІЛЮВАЧІ */
+
 hr {
-    border-color: #D9E6F2;
+    border-color: #D9E6F2 !important;
 }
 
 /* ЄДИНИЙ СТИЛЬ УПРАВЛІНСЬКИХ СИГНАЛІВ */
 
 .management-signal {
-    background-color: #174A78;
+    background-color: #174A78 !important;
     color: #FFFFFF !important;
     padding: 15px 19px;
     border-radius: 10px;
@@ -95,6 +144,7 @@ hr {
 
 </style>
 """, unsafe_allow_html=True)
+
 
 
 # =========================================================
