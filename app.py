@@ -421,11 +421,22 @@ if section == "Головна панель":
 
     if evening_load >= 85:
 
-        st.warning(
-            "Вечірній період характеризується високою "
-            "завантаженістю. Доцільно розглянути можливість "
-            "перерозподілу відвідувань."
-        )
+     st.markdown("""
+<div style="
+    background-color: #174A78;
+    color: #FFFFFF;
+    padding: 14px 18px;
+    border-radius: 10px;
+    border-left: 5px solid #6CA6D9;
+    margin: 10px 0;
+">
+    <strong style="color: #FFFFFF;">Управлінський сигнал</strong><br>
+    <span style="color: #FFFFFF;">
+    Вечірній період характеризується високою завантаженістю.
+    Доцільно розглянути можливість перерозподілу відвідувань.
+    </span>
+</div>
+""", unsafe_allow_html=True)
 
     if high_risk > 0:
 
