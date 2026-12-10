@@ -682,11 +682,24 @@ elif section == "Тарифні сценарії":
         ]
     )
 
-    st.success(
-        f"Найкращий за інтегральною оцінкою сценарій: "
-        f"{best_scenario['Сценарій']}. "
-        f"Оцінка: {best_scenario['Інтегральна оцінка']:.3f}."
-    )
+   st.markdown(
+    f"""
+    <div style="
+        background-color: #DCEEFF;
+        color: #174A78;
+        padding: 18px;
+        border-radius: 10px;
+        border-left: 5px solid #237FC1;
+        font-size: 17px;
+        font-weight: 600;
+    ">
+        Найкращий за інтегральною оцінкою сценарій:
+        {best_scenario['Сценарій']}.
+        Оцінка: {best_scenario['Інтегральна оцінка']:.3f}.
+    </div>
+    """,
+    unsafe_allow_html=True
+)
 
     st.caption(
         "Інтегральна оцінка враховує розрахунковий дохід, "
