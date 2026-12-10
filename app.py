@@ -3,431 +3,713 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 
+# --------------------------------------------------
+# НАЛАШТУВАННЯ СТОРІНКИ
+# --------------------------------------------------
 st.set_page_config(
-    page_title="Sports Club DSS",
-    page_icon="🏋️",
-    layout="wide"
+    page_title="SportClub Intelligence",
+    page_icon="📊",
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
 
-# -------------------------------
-# DATA GENERATION
-# -------------------------------
+# --------------------------------------------------
+# СТИЛІ ІНТЕРФЕЙСУ
+# --------------------------------------------------
+st.markdown("""
+<style>
+.stApp {
+    background: #F3F8FD;
+    color: #203650;
+}
+[data-testid="stHeader"] {
+    background: rgba(243,248,253,0.95);
+}
+[data-testid="stSidebar"] {
+    background: linear-gradient(180deg, #123D70 0%, #1766A5 100%);
+}
+[data-testid="stSidebar"] * {
+    color: #FFFFFF !important;
+}
+[data-testid="stSidebar"] [data-testid="stRadio"] label {
+    padding: 8px 10px;
+    border-radius: 8px;
+}
+h1, h2, h3 {
+    color: #173F6B;
+}
+p, label, .stMarkdown {
+    color: #304B67;
+}
+[data-testid="stMetric"] {
+    background: #FFFFFF;
+    border: 1px solid #DCEAF7;
+    border-radius: 13px;
+    padding: 17px 18px;
+    box-shadow: 0 3px 12px rgba(30,85,130,0.05);
+}
+[data-testid="stMetricLabel"] {
+    color: #66809A !important;
+    font-size: 0.9rem;
+}
+[data-testid="stMetricValue"] {
+    color: #174F83 !important;
+    font-weight: 700;
+}
+div[data-testid="stDataFrame"] {
+    border: 1px solid #DCEAF7;
+    border-radius: 10px;
+}
+.stButton button {
+    background: #1766A5;
+    color: white;
+    border: 0;
+    border-radius: 9px;
+}
+.stButton button:hover {
+    background: #0E4F88;
+    color: white;
+}
+hr {
+    border-color: #DCEAF7;
+}
+.block-container {
+    padding-top: 2rem;
+    padding-bottom: 3rem;
+}
+</style>
+""", unsafe_allow_html=True)
 
+
+# --------------------------------------------------
+# ДЕМОНСТРАЦІЙНІ ДАНІ
+# --------------------------------------------------
 @st.cache_data
 def load_data():
-    np.random.seed(42)
+    rng = np.random.default_rng(42)
 
+    n = 120
     clients = pd.DataFrame({
-        "Клієнт": [f"Клієнт {i}" for i in range(1, 101)],
-        "Відвідування за місяць": np.random.randint(1, 25, 100),
-        "Днів після останнього візиту": np.random.randint(0, 46, 100),
-        "Тип абонемента": np.random.choice(
+        "ID клієнта": [f"C-{i:03d}" for i in range(1, n + 1)],
+        "Відвідування за місяць": rng.integers(1, 25, n),
+        "Днів після останнього візиту": rng.integers(0, 46, n),
+        "Тип абонемента": rng.choice(
             ["Денний", "Вечірній", "Повний"],
-            100
+            n,
+            p=[0.30, 0.40, 0.30]
         )
     })
 
-    clients["Рівень активності"] = np.where(
-        clients["Відвідування за місяць"] >= 12,
-        "Високий",
-        np.where(
-            clients["Відвідування за місяць"] >= 6,
-            "Середній",
-            "Низький"
-        )
+    clients["Рівень активності"] = np.select(
+        [
+            clients["Відвідування за місяць"] >= 15,
+            clients["Відвідування за місяць"] >= 7
+        ],
+        ["Високий", "Середній"],
+        default="Низький"
     )
 
-    clients["Ризик втрати клієнта"] = np.where(
-        clients["Днів після останнього візиту"] >= 30,
-        "Високий",
-        np.where(
-            clients["Днів після останнього візиту"] >= 14,
-            "Середній",
-            "Низький"
-        )
+    # Інтегральна оцінка ризику відтоку:
+    # 60% — давність останнього візиту;
+    # 40% — недостатня частота відвідувань.
+    recency_score = np.clip(
+        clients["Днів після останнього візиту"] / 45, 0, 1
+    )
+    frequency_score = 1 - np.clip(
+        clients["Відвідування за місяць"] / 20, 0, 1
     )
 
+    clients["Оцінка ризику"] = (
+        0.60 * recency_score + 0.40 * frequency_score
+    ).round(2)
+
+    clients["Ризик відтоку"] = np.select(
+        [
+            clients["Оцінка ризику"] >= 0.65,
+            clients["Оцінка ризику"] >= 0.35
+        ],
+        ["Високий", "Середній"],
+        default="Низький"
+    )
+
+    # Завантаженість за часовими періодами
     occupancy = pd.DataFrame({
         "Період": ["Ранок", "День", "Вечір"],
-        "Відвідуваність": [35, 48, 88],
+        "Кількість відвідувачів": [34, 49, 87],
         "Місткість": [100, 100, 100]
     })
+    occupancy["Завантаженість, %"] = (
+        occupancy["Кількість відвідувачів"] /
+        occupancy["Місткість"] * 100
+    ).round(1)
 
-    return clients, occupancy
+    # Модельний часовий ряд для перевірки прогнозу
+    dates = pd.date_range(end=pd.Timestamp.today().normalize(),
+                          periods=28, freq="D")
+    trend = np.linspace(55, 70, 28)
+    noise = rng.normal(0, 7, 28)
+    daily_visits = np.clip(trend + noise, 25, 95)
+
+    history = pd.DataFrame({
+        "Дата": dates,
+        "Відвідуваність": np.round(daily_visits).astype(int)
+    })
+
+    return clients, occupancy, history
 
 
-clients, occupancy = load_data()
+clients, occupancy, history = load_data()
 
-# -------------------------------
-# HEADER
-# -------------------------------
 
-st.title("Інтелектуальна система підтримки прийняття рішень")
-st.subheader("Управління спортивним клубом")
+# --------------------------------------------------
+# ДОПОМІЖНІ ФУНКЦІЇ
+# --------------------------------------------------
+def section_header(title, subtitle):
+    st.title(title)
+    st.caption(subtitle)
+    st.markdown("---")
 
-st.caption(
-    "Аналітика клієнтів, завантаженості, тарифів та ресурсів клубу"
-)
 
-# -------------------------------
-# SIDEBAR
-# -------------------------------
+def status_color(value):
+    if value >= 80:
+        return "Високе навантаження"
+    if value >= 60:
+        return "Помірне навантаження"
+    return "Низьке навантаження"
 
-st.sidebar.title("Панель керування")
 
-section = st.sidebar.radio(
-    "Оберіть розділ:",
+# --------------------------------------------------
+# БІЧНА НАВІГАЦІЯ
+# --------------------------------------------------
+st.sidebar.markdown("# SPORTCLUB")
+st.sidebar.caption("INTELLIGENCE SYSTEM")
+st.sidebar.markdown("---")
+
+page = st.sidebar.radio(
+    "НАВІГАЦІЯ",
     [
-        "Загальний огляд",
+        "Головна панель",
         "Аналіз клієнтів",
         "Завантаженість клубу",
         "Тарифні сценарії",
-        "Ресурси клубу"
+        "Моніторинг ресурсів",
+        "Експериментальна перевірка"
     ]
 )
 
-# -------------------------------
-# GENERAL OVERVIEW
-# -------------------------------
+st.sidebar.markdown("---")
+st.sidebar.caption("Інтелектуальна система підтримки прийняття рішень")
+st.sidebar.caption("Демонстраційна версія · 2026")
 
-if section == "Загальний огляд":
 
-    st.header("Основні показники діяльності клубу")
+# --------------------------------------------------
+# 1. ГОЛОВНА ПАНЕЛЬ
+# --------------------------------------------------
+if page == "Головна панель":
+    section_header(
+        "Панель управління спортивним клубом",
+        "Загальний стан основних показників діяльності клубу"
+    )
+
+    total_clients = len(clients)
+    avg_visits = clients["Відвідування за місяць"].mean()
+    high_risk = (clients["Ризик відтоку"] == "Високий").sum()
+    evening_load = float(
+        occupancy.loc[occupancy["Період"] == "Вечір",
+                       "Завантаженість, %"].iloc[0]
+    )
 
     c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Клієнтська база", f"{total_clients}")
+    c2.metric("Середня частота візитів", f"{avg_visits:.1f}")
+    c3.metric("Високий ризик відтоку", f"{high_risk}")
+    c4.metric("Вечірня завантаженість", f"{evening_load:.0f}%")
 
-    c1.metric("Кількість клієнтів", "100")
-    c2.metric("Середня відвідуваність", "11,8")
-    c3.metric("Активні клієнти", "72")
-    c4.metric("Завантаженість увечері", "88%")
-
-    st.divider()
+    st.markdown("### Ключові показники діяльності")
 
     left, right = st.columns(2)
 
     with left:
-        st.subheader("Завантаженість за періодами")
-        st.bar_chart(
-            occupancy.set_index("Період")["Відвідуваність"]
-        )
+        st.markdown("**Завантаженість за періодами**")
+        chart_data = occupancy.set_index("Період")[
+            ["Завантаженість, %"]
+        ]
+        st.bar_chart(chart_data, color="#2386C8", height=300)
 
     with right:
-        st.subheader("Розподіл клієнтів за активністю")
+        st.markdown("**Розподіл клієнтів за активністю**")
         activity = clients["Рівень активності"].value_counts()
-        st.bar_chart(activity)
+        st.bar_chart(activity, color="#43A6C6", height=300)
+
+    st.markdown("### Поточні управлінські сигнали")
+
+    if evening_load >= 80:
+        st.warning(
+            "Вечірній період має високе навантаження. "
+            "Доцільно розглянути перерозподіл попиту."
+        )
+    else:
+        st.info("Критичного перевищення вечірньої місткості не виявлено.")
+
+    if high_risk > 0:
+        st.warning(
+            f"Для {high_risk} клієнтів визначено високий модельний "
+            "ризик відтоку. Варто перевірити їхню активність."
+        )
 
     st.info(
-        "Попередній аналітичний висновок: вечірній період "
-        "характеризується найвищим рівнем завантаженості. "
-        "Доцільно оцінити можливість перерозподілу частини "
-        "попиту на денні години."
+        "Показники сформовано на основі демонстраційного набору даних. "
+        "Вони призначені для перевірки функціональності системи."
     )
 
-# -------------------------------
-# CLIENT ANALYSIS
-# -------------------------------
 
-elif section == "Аналіз клієнтів":
-
-    st.header("Аналіз активності клієнтів")
+# --------------------------------------------------
+# 2. АНАЛІЗ КЛІЄНТІВ
+# --------------------------------------------------
+elif page == "Аналіз клієнтів":
+    section_header(
+        "Аналіз клієнтської активності",
+        "Оцінювання частоти відвідувань та ризику припинення користування клубом"
+    )
 
     c1, c2, c3 = st.columns(3)
-
     c1.metric(
         "Висока активність",
         int((clients["Рівень активності"] == "Високий").sum())
     )
-
     c2.metric(
         "Низька активність",
         int((clients["Рівень активності"] == "Низький").sum())
     )
-
     c3.metric(
-        "Високий ризик втрати",
-        int((clients["Ризик втрати клієнта"] == "Високий").sum())
+        "Високий ризик відтоку",
+        int((clients["Ризик відтоку"] == "Високий").sum())
     )
 
-    st.subheader("Інформація про клієнтів")
+    st.markdown("### Структура клієнтської бази")
+    left, right = st.columns(2)
+
+    with left:
+        st.markdown("**Рівень активності**")
+        st.bar_chart(
+            clients["Рівень активності"].value_counts(),
+            color="#2386C8"
+        )
+
+    with right:
+        st.markdown("**Рівень ризику відтоку**")
+        st.bar_chart(
+            clients["Ризик відтоку"].value_counts(),
+            color="#55A9C9"
+        )
+
+    st.markdown("### Деталізація клієнтів")
 
     risk_filter = st.selectbox(
-        "Фільтр за ризиком:",
+        "Фільтр за рівнем ризику",
         ["Усі", "Високий", "Середній", "Низький"]
     )
 
     filtered = clients.copy()
-
     if risk_filter != "Усі":
         filtered = filtered[
-            filtered["Ризик втрати клієнта"] == risk_filter
+            filtered["Ризик відтоку"] == risk_filter
         ]
 
-    st.dataframe(filtered, use_container_width=True)
+    st.dataframe(
+        filtered.sort_values("Оцінка ризику", ascending=False),
+        use_container_width=True,
+        hide_index=True
+    )
 
-    st.subheader("Розподіл клієнтів за ризиком")
+    st.caption(
+        "Оцінка ризику є модельним індикатором, а не підтвердженою "
+        "ймовірністю фактичного відтоку клієнта."
+    )
+
+
+# --------------------------------------------------
+# 3. ЗАВАНТАЖЕНІСТЬ КЛУБУ
+# --------------------------------------------------
+elif page == "Завантаженість клубу":
+    section_header(
+        "Аналіз завантаженості спортивного клубу",
+        "Порівняння попиту за часовими періодами та оцінювання майбутнього навантаження"
+    )
+
+    st.markdown("### Поточний розподіл відвідувань")
+
+    st.dataframe(occupancy, use_container_width=True, hide_index=True)
 
     st.bar_chart(
-        clients["Ризик втрати клієнта"].value_counts()
+        occupancy.set_index("Період")[["Завантаженість, %"]],
+        color="#2386C8",
+        height=300
     )
 
-# -------------------------------
-# OCCUPANCY ANALYSIS
-# -------------------------------
+    st.markdown("### Динаміка відвідуваності")
 
-elif section == "Завантаженість клубу":
-
-    st.header("Аналіз завантаженості спортивного клубу")
-
-    st.dataframe(occupancy, use_container_width=True)
-
-    st.bar_chart(
-        occupancy.set_index("Період")[["Відвідуваність", "Місткість"]]
+    history_chart = history.set_index("Дата")
+    st.line_chart(
+        history_chart["Відвідуваність"],
+        color="#2386C8",
+        height=280
     )
 
-    st.subheader("Оцінка завантаженості")
+    # Перевірка прогнозу на останніх 7 спостереженнях:
+    # прогноз для кожного дня — середнє попередніх 7 днів.
+    values = history["Відвідуваність"].to_numpy()
+    actual = values[21:28]
+    predicted = []
 
-    for _, row in occupancy.iterrows():
-        value = row["Відвідуваність"] / row["Місткість"]
+    for i in range(21, 28):
+        predicted.append(np.mean(values[i-7:i]))
 
-        st.write(f'{row["Період"]}: {value:.0%}')
-        st.progress(float(value))
+    mae = float(np.mean(np.abs(actual - predicted)))
 
-    st.warning(
-        "Вечірній період має найвище завантаження. "
-        "Потрібно оцінити можливість оптимізації розподілу клієнтів."
+    st.markdown("### Прогноз на наступні 7 днів")
+
+    forecast_value = float(np.mean(values[-7:]))
+    future_dates = pd.date_range(
+        start=history["Дата"].iloc[-1] + pd.Timedelta(days=1),
+        periods=7,
+        freq="D"
     )
 
-# -------------------------------
-# TARIFF SCENARIOS
-# -------------------------------
+    forecast = pd.DataFrame({
+        "Дата": future_dates,
+        "Прогнозована кількість відвідувачів": [
+            round(forecast_value)
+        ] * 7
+    })
 
-elif section == "Тарифні сценарії":
+    st.dataframe(forecast, use_container_width=True, hide_index=True)
 
-    st.header("Моделювання тарифних сценаріїв")
+    a, b = st.columns(2)
+    a.metric("Середній прогноз на день", f"{forecast_value:.0f}")
+    b.metric("MAE на тестовому відрізку", f"{mae:.2f}")
 
-    st.write(
-        "Порівняння варіантів зміни вартості денного "
-        "та вечірнього абонементів."
+    st.caption(
+        "Прогноз побудовано методом ковзного середнього за попередні 7 днів. "
+        "MAE обчислено на останніх 7 спостереженнях модельного ряду."
     )
 
-    st.subheader("Вхідні параметри")
 
-    col1, col2 = st.columns(2)
+# --------------------------------------------------
+# 4. ТАРИФНІ СЦЕНАРІЇ
+# --------------------------------------------------
+elif page == "Тарифні сценарії":
+    section_header(
+        "Моделювання тарифних сценаріїв",
+        "Оцінювання можливого впливу зміни тарифів на попит, дохід та завантаженість"
+    )
 
-    with col1:
+    st.markdown("### Вхідні параметри моделі")
+
+    c1, c2 = st.columns(2)
+
+    with c1:
         day_price = st.number_input(
-            "Ціна денного абонемента, грн",
+            "Денний тариф, грн",
             min_value=100,
             max_value=5000,
             value=800,
             step=50
         )
-
         day_clients = st.number_input(
             "Кількість денних клієнтів",
             min_value=1,
-            max_value=200,
+            max_value=100,
             value=35
         )
 
-    with col2:
+    with c2:
         evening_price = st.number_input(
-            "Ціна вечірнього абонемента, грн",
+            "Вечірній тариф, грн",
             min_value=100,
             max_value=5000,
             value=1200,
             step=50
         )
-
         evening_clients = st.number_input(
             "Кількість вечірніх клієнтів",
             min_value=1,
-            max_value=200,
+            max_value=100,
             value=65
         )
 
     capacity = st.number_input(
         "Гранична місткість клубу за період",
-        min_value=20,
+        min_value=10,
         max_value=300,
         value=100
     )
 
-    st.divider()
+    st.markdown("### Параметри сценарного моделювання")
 
-    # Scenario calculations
+    st.caption(
+        "Для демонстраційного розрахунку використано умовні коефіцієнти "
+        "цінової чутливості попиту. Їх можна буде уточнити за фактичними даними."
+    )
+
+    day_elasticity = st.slider(
+        "Чутливість денного попиту до зміни ціни",
+        0.0, 2.0, 1.2, 0.1
+    )
+    evening_elasticity = st.slider(
+        "Чутливість вечірнього попиту до зміни ціни",
+        0.0, 2.0, 1.0, 0.1
+    )
 
     scenarios = [
-        ("Базовий", 1.00, 1.00),
-        ("Стимулювання денного попиту", 0.90, 1.00),
-        ("Перерозподіл навантаження", 0.90, 0.95),
-        ("Підвищення вечірнього тарифу", 1.00, 1.10)
+        ("Базовий сценарій", 1.00, 1.00),
+        ("Зниження денного тарифу", 0.90, 1.00),
+        ("Зниження вечірнього тарифу", 1.00, 0.90),
+        ("Підвищення вечірнього тарифу", 1.00, 1.10),
+        ("Комплексна зміна тарифів", 0.95, 1.05)
     ]
 
     results = []
 
     for name, day_factor, evening_factor in scenarios:
-
-        new_day_clients = min(
-            capacity,
-            day_clients * (1 + (1 - day_factor) * 1.5)
+        day_demand = day_clients * (
+            1 + day_elasticity * (1 / day_factor - 1)
+        )
+        evening_demand = evening_clients * (
+            1 + evening_elasticity * (1 / evening_factor - 1)
         )
 
-        new_evening_clients = min(
-            capacity,
-            evening_clients * (1 - (evening_factor - 1) * 1.5)
-        )
+        day_served = min(day_demand, capacity)
+        evening_served = min(evening_demand, capacity)
 
-        revenue = (
-            new_day_clients * day_price * day_factor
-            + new_evening_clients * evening_price * evening_factor
-        )
+        day_revenue = day_served * day_price * day_factor
+        evening_revenue = evening_served * evening_price * evening_factor
+        total_revenue = day_revenue + evening_revenue
 
-        day_load = new_day_clients / capacity
-        evening_load = new_evening_clients / capacity
+        day_load = day_served / capacity
+        evening_load = evening_served / capacity
 
-        balance = (
-            1 - abs(day_load - evening_load)
-        )
-
-        resource_penalty = max(
-            0, day_load - 0.90
-        ) + max(
-            0, evening_load - 0.90
-        )
+        overload = max(0, day_load - 0.90) + max(0, evening_load - 0.90)
+        balance = 1 - abs(day_load - evening_load)
 
         results.append({
             "Сценарій": name,
-            "Денна ціна": day_price * day_factor,
-            "Вечірня ціна": evening_price * evening_factor,
-            "Розрахунковий дохід": round(revenue, 2),
-            "Денне завантаження": round(day_load * 100, 1),
-            "Вечірнє завантаження": round(evening_load * 100, 1),
-            "Баланс": round(balance * 100, 1),
-            "Перевантаження": round(resource_penalty * 100, 1)
+            "Денний тариф, грн": round(day_price * day_factor),
+            "Вечірній тариф, грн": round(evening_price * evening_factor),
+            "Денний попит": round(day_demand, 1),
+            "Вечірній попит": round(evening_demand, 1),
+            "Розрахунковий дохід, грн": round(total_revenue),
+            "Баланс завантаження": round(balance, 3),
+            "Перевантаження": round(overload, 3)
         })
 
-    results_df = pd.DataFrame(results)
+    result_df = pd.DataFrame(results)
 
-    # Normalized multi-criteria evaluation
+    # Нормалізація показників для порівняння сценаріїв.
+    revenue_min = result_df["Розрахунковий дохід, грн"].min()
+    revenue_max = result_df["Розрахунковий дохід, грн"].max()
 
-    revenue_min = results_df["Розрахунковий дохід"].min()
-    revenue_max = results_df["Розрахунковий дохід"].max()
+    if revenue_max == revenue_min:
+        result_df["Нормований дохід"] = 1.0
+    else:
+        result_df["Нормований дохід"] = (
+            (result_df["Розрахунковий дохід, грн"] - revenue_min) /
+            (revenue_max - revenue_min)
+        )
 
-    revenue_range = max(revenue_max - revenue_min, 1)
+    # Інтегральний критерій:
+    # 50% — дохід, 30% — баланс, 20% — відсутність перевантаження.
+    result_df["Інтегральна оцінка"] = (
+        0.50 * result_df["Нормований дохід"] +
+        0.30 * result_df["Баланс завантаження"] +
+        0.20 * (1 - result_df["Перевантаження"]).clip(0, 1)
+    ).round(3)
 
-    results_df["Оцінка доходу"] = (
-        results_df["Розрахунковий дохід"] - revenue_min
-    ) / revenue_range
-
-    results_df["Комплексна оцінка"] = (
-        0.50 * results_df["Оцінка доходу"]
-        + 0.30 * results_df["Баланс"] / 100
-        + 0.20 * (1 - results_df["Перевантаження"] / 100)
-    )
-
-    results_df["Комплексна оцінка"] = (
-        results_df["Комплексна оцінка"] * 100
-    ).round(2)
-
-    st.subheader("Порівняння сценаріїв")
+    st.markdown("### Порівняння результатів")
 
     st.dataframe(
-        results_df,
+        result_df.drop(columns=["Нормований дохід"]),
         use_container_width=True,
         hide_index=True
     )
 
-    best = results_df.loc[
-        results_df["Комплексна оцінка"].idxmax()
-    ]
+    best = result_df.loc[result_df["Інтегральна оцінка"].idxmax()]
 
     st.success(
-        f'Найкращий за комплексною оцінкою сценарій: '
-        f'{best["Сценарій"]}'
-    )
-
-    st.metric(
-        "Комплексна оцінка",
-        f'{best["Комплексна оцінка"]:.2f} зі 100'
+        f"Найкращий за інтегральною оцінкою сценарій: "
+        f"**{best['Сценарій']}**. "
+        f"Оцінка: **{best['Інтегральна оцінка']:.3f}**."
     )
 
     st.bar_chart(
-        results_df.set_index("Сценарій")["Комплексна оцінка"]
+        result_df.set_index("Сценарій")[["Розрахунковий дохід, грн"]],
+        color="#2386C8"
     )
 
     st.caption(
-        "Результати є модельними розрахунками на основі "
-        "заданих параметрів, а не фактичними фінансовими "
-        "результатами спортивного клубу."
+        "Розрахунки є сценарною моделлю, а не фактичним прогнозом доходу. "
+        "Вони залежать від заданих параметрів та умовних коефіцієнтів."
     )
 
-# -------------------------------
-# RESOURCE MONITORING
-# -------------------------------
 
-elif section == "Ресурси клубу":
-
-    st.header("Моніторинг ресурсів спортивного клубу")
-
-    st.subheader("Параметри ресурсного забезпечення")
-
-    electricity = st.select_slider(
-        "Забезпеченість електроенергією",
-        options=["Критична", "Низька", "Середня", "Висока"],
-        value="Висока"
+# --------------------------------------------------
+# 5. МОНІТОРИНГ РЕСУРСІВ
+# --------------------------------------------------
+elif page == "Моніторинг ресурсів":
+    section_header(
+        "Моніторинг ресурсного забезпечення",
+        "Оцінювання доступності основних ресурсів та кадрового забезпечення клубу"
     )
 
-    water = st.select_slider(
-        "Забезпеченість водою",
-        options=["Критична", "Низька", "Середня", "Висока"],
-        value="Висока"
+    c1, c2 = st.columns(2)
+
+    with c1:
+        electricity = st.select_slider(
+            "Рівень доступності електроенергії",
+            options=["Критичний", "Низький", "Середній", "Високий"],
+            value="Високий"
+        )
+
+        water = st.select_slider(
+            "Рівень доступності водопостачання",
+            options=["Критичний", "Низький", "Середній", "Високий"],
+            value="Високий"
+        )
+
+    with c2:
+        staff = st.slider(
+            "Кількість доступних працівників зміни",
+            min_value=1,
+            max_value=20,
+            value=5
+        )
+
+        required_staff = st.slider(
+            "Мінімальна потреба у працівниках",
+            min_value=1,
+            max_value=20,
+            value=4
+        )
+
+    resource_score = {
+        "Критичний": 0,
+        "Низький": 1,
+        "Середній": 2,
+        "Високий": 3
+    }
+
+    e_score = resource_score[electricity]
+    w_score = resource_score[water]
+
+    availability = (e_score + w_score) / 6 * 100
+    staff_adequacy = min(staff / required_staff, 1) * 100
+
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Доступність ресурсів", f"{availability:.0f}%")
+    c2.metric("Забезпеченість персоналом", f"{staff_adequacy:.0f}%")
+    c3.metric(
+        "Кількість працівників",
+        f"{staff}/{required_staff}"
     )
 
-    staff = st.slider(
-        "Кількість працівників у зміні",
-        min_value=1,
-        max_value=20,
-        value=5
-    )
+    st.markdown("### Стан ресурсів")
 
-    col1, col2, col3 = st.columns(3)
-
-    col1.metric("Електроенергія", electricity)
-    col2.metric("Водопостачання", water)
-    col3.metric("Працівники", staff)
-
-    if electricity == "Критична" or water == "Критична":
+    if electricity in ["Критичний", "Низький"]:
         st.error(
-            "Критичний рівень забезпечення ресурсами. "
-            "Необхідно переглянути режим роботи клубу."
+            "Обмежена доступність електроенергії. "
+            "Необхідно оцінити можливість роботи обладнання."
         )
-
-    elif electricity == "Низька" or water == "Низька":
-        st.warning(
-            "Низький рівень забезпечення ресурсами. "
-            "Рекомендується оптимізувати навантаження."
-        )
-
     else:
-        st.success(
-            "Поточний рівень ресурсного забезпечення "
-            "не має критичних обмежень."
-        )
+        st.success("Рівень доступності електроенергії прийнятний.")
 
-    if staff < 3:
+    if water in ["Критичний", "Низький"]:
+        st.error(
+            "Обмежена доступність водопостачання. "
+            "Потрібно оцінити можливість надання послуг клубу."
+        )
+    else:
+        st.success("Рівень доступності водопостачання прийнятний.")
+
+    if staff < required_staff:
         st.warning(
-            "Недостатня кількість працівників для "
-            "забезпечення стабільної роботи клубу."
+            "Кількість працівників нижча за мінімальну потребу зміни."
         )
+    else:
+        st.success("Кадрове забезпечення відповідає заданій потребі.")
 
-# -------------------------------
-# FOOTER
-# -------------------------------
+    st.caption(
+        "Оцінки ресурсної доступності є умовними індикаторами "
+        "для демонстрації роботи модуля."
+    )
 
-st.divider()
 
+# --------------------------------------------------
+# 6. ЕКСПЕРИМЕНТАЛЬНА ПЕРЕВІРКА
+# --------------------------------------------------
+elif page == "Експериментальна перевірка":
+    section_header(
+        "Експериментальна перевірка моделей",
+        "Оцінювання роботи алгоритму прогнозування та механізму оцінювання клієнтського ризику"
+    )
+
+    st.markdown("### 1. Перевірка прогнозування відвідуваності")
+
+    values = history["Відвідуваність"].to_numpy()
+    actual = values[21:28]
+    predicted = np.array([
+        np.mean(values[i-7:i]) for i in range(21, 28)
+    ])
+
+    mae = np.mean(np.abs(actual - predicted))
+    rmse = np.sqrt(np.mean((actual - predicted) ** 2))
+    mape = np.mean(
+        np.abs((actual - predicted) / np.maximum(actual, 1))
+    ) * 100
+
+    c1, c2, c3 = st.columns(3)
+    c1.metric("MAE", f"{mae:.2f}")
+    c2.metric("RMSE", f"{rmse:.2f}")
+    c3.metric("MAPE", f"{mape:.1f}%")
+
+    comparison = pd.DataFrame({
+        "Фактичне значення": actual,
+        "Прогноз": np.round(predicted, 1)
+    }, index=[f"День {i}" for i in range(1, 8)])
+
+    st.markdown("**Порівняння фактичних і прогнозованих значень**")
+    st.dataframe(comparison, use_container_width=True)
+
+    st.line_chart(comparison, height=280)
+
+    st.markdown("---")
+    st.markdown("### 2. Перевірка моделі оцінювання ризику клієнтів")
+
+    risk_counts = clients["Ризик відтоку"].value_counts()
+    risk_share = (
+        clients["Оцінка ризику"] >= 0.65
+    ).mean() * 100
+
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Кількість клієнтів у тесті", len(clients))
+    c2.metric("Середня оцінка ризику", f"{clients['Оцінка ризику'].mean():.2f}")
+    c3.metric("Частка високого ризику", f"{risk_share:.1f}%")
+
+    st.bar_chart(risk_counts, color="#2386C8")
+
+    st.caption(
+        "Експеримент проведено на синтетичних даних. "
+        "Метрики характеризують похибку прогнозу на модельному ряді, "
+        "але не підтверджують точність на реальних даних клубу. "
+        "Оцінка ризику є правиловим індикатором, тому її якість "
+        "потребує перевірки за фактичними випадками відтоку."
+    )
+
+
+# --------------------------------------------------
+# ПІДВАЛ
+# --------------------------------------------------
+st.markdown("---")
 st.caption(
-    "Інтелектуальна система підтримки прийняття рішень "
-    "в управлінні спортивним клубом"
+    "SportClub Intelligence · Інтелектуальна система підтримки "
+    "прийняття рішень в управлінні спортивним клубом"
 )
