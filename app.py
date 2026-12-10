@@ -145,13 +145,19 @@ h1, h2, h3, h4 {
 
 /* Інформаційні повідомлення */
 [data-testid="stAlert"] {
-    background-color: #E3F0FC !important;
-    border: 1px solid #BBD5EB !important;
+    background-color: #DCEEFF !important;
+    border: 1px solid #B9D5EC !important;
     border-radius: 10px;
 }
 
 [data-testid="stAlert"] p,
-[data-testid="stAlert"] span {
+[data-testid="stAlert"] span,
+[data-testid="stAlert"] div,
+[data-testid="stAlert"] svg {
+    color: #174A78 !important;
+}
+
+[data-testid="stAlert"] {
     color: #174A78 !important;
 }
 
